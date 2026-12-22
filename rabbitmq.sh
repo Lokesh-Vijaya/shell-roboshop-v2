@@ -1,51 +1,27 @@
 #!/bin/bash
-user_id=$(id -u)
-logs_folder="/var/log/roboshop"
-logs_file="$logs_folder/${0}.log"
-R="\e[31m"
-G="\e[32m"
-Y="\e[33m"
-N="\e[0m"
 
-if [ $user_id -ne 0 ]; then 
-    echo " Please try to execute with sudo access"
-    exit 1
-fi
-
-mkdir -p $logs_folder
-echo "Script started execution at $(date +"%F%T")"
-
-validate(){
-    if [ $1 -ne 0 ]; then 
-        echo -e "${2}...${R}FAILED${N}"
-    else
-        echo -e "${2}...${G}SUCCESS${N}" 
-    fi
-}
+source ./common.sh
+check_root
 
 cp rabbitmq.repo /etc/yum.repos.d/rabbitmq.repo
-validate $? "Setting up the rabbitmq repo"
+validate $? "Adding RabbitMQ repo"
 
-dnf install erlang rabbitmq-server -y &>>$logs_file
-validate $? "Installing the rabbitmq-server"
+dnf install erlang rabbitmq-server -y &>> $logs_file
+validate $? "Installing RabbitMQ server"
 
-systemctl enable rabbitmq-server
-systemctl start rabbitmq-server
-validate $? "Start & Enable the rabbitmq-server"
+systemctl enable rabbitmq-server &>> $logs_file
+systemctl start rabbitmq-server &>> $logs_file
+validate $? "Starting and Enabling RabbitMQ Server"
 
 rabbitmqctl list_users | grep -qw "roboshop"
-if [ $? -ne 0 ]; then 
-    rabbitmqctl add_user roboshop roboshop123
-    validate $? "Adding the guest user is"
+if [ $? -ne 0 ]; then
+    rabbitmqctl add_user roboshop roboshop123 &>> $logs_file
+    validate $? "Creating RabbitMQ user for Roboshop"    
 else
-    echo "roboshop user is already existed"
-fi 
+    echo -e "$(timestamp) [INFO] RabbitMQ user already exist...${Y}SKIPPING${N}" 
+fi
 
-rabbitmqctl set_permissions -p / roboshop ".*" ".*" ".*"
-validate $? "Setting permission for roboshop user"
+rabbitmqctl set_permissions -p / roboshop ".*" ".*" ".*" &>> $logs_file
+validate $? "Setting permissions for RabbitMQ user for Roboshop"
 
-rabbitmq-plugins enable rabbitmq_management
-rabbitmqctl set_user_tags roboshop administrator
-validate $? "Enabling and setting user tags is " 
-
-echo "Script Ended execution at $(date +"%F%T")"
+total_time
